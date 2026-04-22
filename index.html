@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>簡單 Ping Pong 遊戲</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: #222;
+            font-family: 'Arial', sans-serif;
+            color: white;
+            overflow: hidden;
+        }
+        canvas {
+            border: 4px solid #fff;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            background-color: #000;
+        }
+        .instructions {
+            position: absolute;
+            top: 20px;
+            text-align: center;
+            opacity: 0.7;
+        }
+    </style>
+</head>
+<body>
+
+<div class="instructions">
+    <h2>🏓 簡單 Ping Pong</h2>
+    <p>移動滑鼠控制左側球拍 | 得分：玩家 vs 電腦</p>
+</div>
+
+<canvas id="gameCanvas" width="800" height="600"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // 遊戲物件設定
+    const ball = {
+        x: canvas.width / 2,
+        y: canvas.height / 2,
+        radius: 10,
+        speed: 5,
+        dx: 5,
+        dy: 5,
+        color: '#fff'
+    };
+
+    const paddleHeight = 100;
+    const paddleWidth = 10;
+    
+    const player = {
+        x: 0,
+        y: canvas.height / 2 - paddleHeight / 2,
+        width: paddleWidth,
+        height: paddleHeight,
+        color: '#0ff',
+        score: 0
+    };
+
+    const computer = {
+        x: canvas.width - paddleWidth,
+        y: canvas.height / 2 - paddleHeight / 2,
+        width: paddleWidth,
+        height: paddleHeight,
+        color: '#f0f',
+        score: 0,
+        speed: 4
+    };
+
+    // 繪製圓形（球）
+    function drawCircle(x, y, r, color) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2, false);
+        ctx.closePath();
+        ctx.fill();
+    }
+
+    // 繪製矩形（球拍）
+    function drawRect(x, y, w, h, color) {
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y, w, h);
+    }
+
+    // 繪製文字（分數）
+    function drawText(text, x, y, color) {
+        ctx.fillStyle = color;
+        ctx.font = "45px Arial";
+        ctx.fillText(text, x, y);
+    }
+
+    // 繪製網球桌的中線
+    function drawNet() {
+        for (let i = 0; i <= canvas.height; i += 15) {
+            drawRect(canvas.width / 2 - 1, i, 2, 10, '#fff');
+        }
+    }
+
+    // 重置球的位置
+    function resetBall() {
+        ball.x = canvas.width / 2;
+        ball.y = canvas.height / 2;
+        ball.speed = 5;
+        ball.dx = -ball.dx; // 交換發球方向
+        ball.dy = 5 * (Math.random() > 0.5 ? 1 : -1);
+    }
+
+    // 更新遊戲邏輯
+    function update() {
+        // 移動球
+        ball.x += ball.dx;
+        ball.y += ball.dy;
+
+        // 上下邊界碰撞
+        if (ball.y + ball.radius > canvas.height || ball.y - ball.radius < 0) {
+            ball.dy = -ball.dy;
+        }
+
+        // 電腦 AI 移動 (簡單跟隨球的 Y 軸)
+        let computerCenter = computer.y + (computer.height / 2);
+        if (computerCenter < ball.y - 35) {
+            computer.y += computer.speed;
+        } else if (computerCenter > ball.y + 35) {
+            computer.y -= computer.speed;
+        }
+
+        // 限制球拍不出界
+        if (player.y < 0) player.y = 0;
+        if (player.y + player.height > canvas.height) player.y = canvas.height - player.height;
+        if (computer.y < 0) computer.y = 0;
+        if (computer.y + computer.height > canvas.height) computer.y = canvas.height - computer.height;
+
+        // 檢查球是否碰到球拍
+        // 玩家球拍
+        if (ball.x - ball.radius < player.x + player.width && 
+            ball.y > player.y && 
+            ball.y < player.y + player.height) {
+            
+            ball.dx = -ball.dx;
+            // 增加速度讓遊戲更刺激
+            ball.speed += 0.5;
+            // 改變角度取決於擊中球拍的哪個位置
+            let collidePoint = ball.y - (player.y + player.height / 2);
+            collidePoint = collidePoint / (player.height / 2);
+            ball.dy = collidePoint * 5;
+        }
+
+        // 電腦球拍
+        if (ball.x + ball.radius > computer.x && 
+            ball.y > computer.y && 
+            ball.y < computer.y + computer.height) {
+            
+            ball.dx = -ball.dx;
+            ball.speed += 0.5;
+            let collidePoint = ball.y - (computer.y + computer.height / 2);
+            collidePoint = collidePoint / (computer.height / 2);
+            ball.dy = collidePoint * 5;
+        }
+
+        // 檢查得分
+        if (ball.x - ball.radius < 0) {
+            computer.score++;
+            resetBall();
+        } else if (ball.x + ball.radius > canvas.width) {
+            player.score++;
+            resetBall();
+        }
+    }
+
+    // 繪製畫面
+    function render() {
+        // 清除畫布
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        drawNet();
+        
+        // 繪製分數
+        drawText(player.score, canvas.width / 4, canvas.height / 5, "#fff");
+        drawText(computer.score, 3 * canvas.width / 4, canvas.height / 5, "#fff");
+
+        // 繪製球拍
+        drawRect(player.x, player.y, player.width, player.height, player.color);
+        drawRect(computer.x, computer.y, computer.width, computer.height, computer.color);
+
+        // 繪製球
+        drawCircle(ball.x, ball.y, ball.radius, ball.color);
+    }
+
+    // 遊戲主迴圈
+    function gameLoop() {
+        update();
+        render();
+        requestAnimationFrame(gameLoop);
+    }
+
+    // 滑鼠控制事件
+    canvas.addEventListener("mousemove", (evt) => {
+        let rect = canvas.getBoundingClientRect();
+        let root = document.documentElement;
+        let mouseY = evt.clientY - rect.top - root.scrollTop;
+        player.y = mouseY - (player.height / 2);
+    });
+
+    // 啟動遊戲
+    gameLoop();
+
+</script>
+
+</body>
+</html>
